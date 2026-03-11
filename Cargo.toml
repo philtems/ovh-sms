@@ -1,0 +1,26 @@
+[package]
+name = "ovh-sms"
+version = "0.1.0"
+edition = "2021"
+description = "Send SMS via OVH http2sms API"
+authors = ["Philippe TEMESI <https://www.tems.be>"]
+license = "MIT"
+repository = "https://github.com/ptemesi/ovh-sms"
+homepage = "https://www.tems.be"
+
+[dependencies]
+reqwest = { version = "0.11", features = ["blocking"] }
+anyhow = "1.0"
+clap = { version = "4.0", features = ["derive", "env"] }
+urlencoding = "2.0"
+unicode-segmentation = "1.10"
+openssl = { version = "0.10", features = ["vendored"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+split-debuginfo = "packed"
+strip = true
+incremental = true
