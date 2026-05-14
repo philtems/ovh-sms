@@ -1,264 +1,530 @@
-# OVH SMS CLI
+# OVH SMS User Manual
 
-A command-line tool to send SMS messages through the OVH http2sms API. The application reads the message content from standard input (stdin) and accepts all necessary parameters via command-line arguments or environment variables.
+## English
 
-## Author
+### Introduction
 
-Philippe TEMESI - <https://www.tems.be>
+OVH SMS is a command-line application that sends SMS messages via the OVH http2sms API. It reads the message content from standard input (stdin) and accepts various parameters to control the sending process.
 
-## Version
+### Installation
 
-0.1.0 (2026)
+Compile the application using Cargo:
 
-## Requirements
-
-- An OVH SMS account with available credits
-- An SMS user created in your OVH control panel
-- An active sender name declared on your account
-
-## Usage
-
-echo "Your message" | ovh-sms [OPTIONS] --account <ACCOUNT> --login <LOGIN> --password <PASSWORD> --to <TO>
-
-Options
-Required
-Option	Environment Variable	Description
--a, --account <ACCOUNT>	OVH_SMS_ACCOUNT	SMS account identifier (e.g., sms-xx11111-1)
--l, --login <LOGIN>	OVH_SMS_LOGIN	SMS user login
--p, --password <PASSWORD>	OVH_SMS_PASSWORD	SMS user password
--t, --to <TO>		Recipient phone number(s) in international format. Multiple recipients can be separated by commas (e.g., 0033612345678,0033698765432)
-Sender Options
-Option	Description
--f, --from <FROM>	Sender name (must be declared on your account)
---sender-for-response	Use short sender that allows replies. When this option is used, --from is ignored
-Message Options
-Option	Description
---no-stop	Do not append "STOP" to the message (for non-commercial SMS only)
---sms-coding <1|2>	Force encoding: 1=7bit, 2=Unicode. If not specified, auto-detected from message content
-Delivery Options
-Option	Description
---deferred <DEFERRED>	Deferred sending date in format: hhmmjjMMAAAA (e.g., 125025112019 for 2019-11-25 at 12:50)
---class <0-3>	SMS class: 0=flash, 1=phone memory, 2=SIM card, 3=external device
-Other Options
-Option	Description
---format <text|json|xml>	Response format (default: text)
---tag <TAG>	Custom tag to identify messages (max 20 characters, alphanumeric + _ and -)
--h, --help	Print help information
--V, --version	Print version information
-Environment Variables
-
-All required parameters can also be set using environment variables to avoid exposing sensitive data in command history:
-
-    OVH_SMS_ACCOUNT
-
-    OVH_SMS_LOGIN
-
-    OVH_SMS_PASSWORD
-
-Message Length and Encoding
-
-The application automatically detects the required encoding:
-
-    7-bit encoding (GSM 03.38): 160 characters per SMS
-
-    Unicode encoding: 70 characters per SMS
-
-For commercial SMS (without --no-stop), the "STOP" message is automatically appended and reduces available characters:
-
-    7-bit commercial: 149 characters for first SMS, 153 for subsequent SMS
-
-    Unicode commercial: 59 characters for first SMS, 70 for subsequent SMS
-
-If your message exceeds the limit for a single SMS, it will be automatically split into multiple parts (each part counts as one SMS credit).
-Exit Codes
-
-    0: Success
-
-    1: Error (invalid parameters, API error, etc.)
-
-Examples
-Basic usage
 bash
 
-echo "Hello world" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678
+cargo build \--release
 
-Using environment variables
+The binary will be located at *target/release/ovh-sms*.
+
+### Usage
+
 bash
 
-export OVH_SMS_ACCOUNT="sms-xx11111-1"
-export OVH_SMS_LOGIN="myuser"
-export OVH_SMS_PASSWORD="mypass"
+ovh-sms \[OPTIONS\] \--account \<ACCOUNT\> \--login \<LOGIN\> \--password \<PASSWORD\> \--to \<TO\>
 
-echo "Message from file" | ovh-sms \
-  --from "MyCompany" \
-  --to 0033612345678
+Provide the message via stdin:
 
-Multiple recipients
 bash
 
-echo "Meeting tomorrow at 10am" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678,0033612987654
+echo \"Your message here\" \| ovh-sms \--account sms-xx11111-1 \--login user \--password pass \--to +33612345678
 
-Short sender with reply capability
+### Required Parameters
+
+-   *\--account, -a*: SMS account identifier (e.g., *sms-xx11111-1*). Can also be set via environment variable *OVH_SMS_ACCOUNT*.
+-   *\--login, -l*: SMS user login. Can also be set via *OVH_SMS_LOGIN*.
+-   *\--password, -p*: SMS user password. Can also be set via *OVH_SMS_PASSWORD*.
+-   *\--to, -t*: Recipient phone number(s) in international format (e.g., *0033612345678* or *+33612345678*). For multiple recipients, use commas: *\--to +33612345678,+33698765432*.
+
+### Optional Parameters
+
+-   *\--from, -f*: Sender name (must be pre-declared on your OVH account).
+-   *\--format*: Response format: *text* (default), *json*, or *xml*.
+-   *\--deferred*: Deferred sending date in format *hhmmjjMMAAAA* (e.g., *125025112019* for 12:50 on 25/11/2019).
+-   *\--class*: SMS class (0--3).
+-   *\--sms-coding*: Force encoding: *1* = 7bit, *2* = Unicode. Auto-detected if omitted.
+-   *\--no-stop*: Do not append a STOP message (for non-commercial SMS).
+-   *\--tag*: Custom tag (max 20 characters, alphanumeric, underscore, hyphen).
+-   *\--sender-for-response*: Use short sender with response capability (ignores *\--from*).
+
+### Environment Variables
+
+-   *OVH_SMS_ACCOUNT*: Account identifier
+-   *OVH_SMS_LOGIN*: User login
+-   *OVH_SMS_PASSWORD*: User password
+
+### Examples
+
+**Basic commercial SMS:**
+
 bash
 
-echo "Please reply to this message" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --sender-for-response \
-  --to 0033612345678
+echo \"Hello, this is a commercial SMS. Reply STOP to opt out.\" \| \\
 
-# JSON output for scripting
+ovh-sms \--account sms-xx11111-1 \--login mylogin \--password mypass \\
 
+\--from \"MyCompany\" \--to +33612345678
 
-echo "Status update" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678 \
-  --format json | jq '.creditLeft'
+**Non-commercial SMS without STOP:**
 
-Commercial SMS (without STOP)
 bash
 
-echo "This is a non-commercial message" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678 \
-  --no-stop
+echo \"Your appointment is confirmed.\" \| \\
 
-Deferred sending
+ovh-sms \--account sms-xx11111-1 \--login mylogin \--password mypass \\
+
+\--from \"Doctor\" \--to +33612345678 \--no-stop
+
+**Sending to multiple recipients in JSON format:**
+
 bash
 
-echo "Reminder for tomorrow" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678 \
-  --deferred 100001012026
+echo \"Meeting at 3 PM\" \| \\
 
-With custom tag and class
+ovh-sms \--account sms-xx11111-1 \--login mylogin \--password mypass \\
+
+\--from \"Office\" \--to +33612345678,+33698765432 \--format json
+
+**Deferred Unicode message:**
+
 bash
 
-echo "High priority alert" | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678 \
-  --tag "alert-2026" \
-  --class 1
+echo \"Bonjour 世界\" \| \\
 
-Reading message from a file
+ovh-sms \--account sms-xx11111-1 \--login mylogin \--password mypass \\
+
+\--from \"News\" \--to +33612345678 \--deferred 143025112025 \--sms-coding 2
+
+**Using environment variables:**
+
 bash
 
-cat newsletter.txt | ovh-sms \
-  --account sms-xx11111-1 \
-  --login myuser \
-  --password mypass \
-  --from "MyCompany" \
-  --to 0033612345678
+export OVH_SMS_ACCOUNT=\"sms-xx11111-1\"
 
-Response Formats
-Text format (default)
+export OVH_SMS_LOGIN=\"mylogin\"
 
-Success:
-text
+export OVH_SMS_PASSWORD=\"mypass\"
 
-✅ Success!
-   Remaining credits: 1987
-   SMS ID: 10867690
+echo \"Hello\" \| ovh-sms \--to +33612345678 \--from \"Sender\"
 
-Error:
-text
+### SMS Length Limits
 
-❌ Failed
-   Reason: Missing message
+-   7bit encoding: 160 characters per SMS (149 with STOP)
+-   Unicode encoding: 70 characters per SMS (59 with STOP)
+-   Multi-part SMS: 153 characters per part (7bit) or 70 per part (Unicode)
 
-# JSON format
+The application automatically splits long messages and displays a warning if a commercial message exceeds one SMS.
 
-Success:
+### Response Handling
 
-{"status":100,"creditLeft":"1987","smsIds":["10867690"]}
+-   **text**: Displays success/credit remaining/IDs, or error reason.
+-   **json/xml**: Outputs raw API response.
 
-Error:
+### Exit Codes
 
-{"status":201,"message":"Missing message"}
+-   *0*: Success
+-   *1*: Error (authentication, invalid parameters, API failure, etc.)
 
-# XML format
+## 
 
-Success:
+## 
 
-<?xml version="1.0" encoding="UTF-8" ?>
-<response>
-  <status>100</status>
-  <creditLeft>1987</creditLeft>
-  <smsIds>
-    <smsId>10867690</smsId>
-  </smsIds>
-</response>
+## Français
 
-Error:
+### Introduction
 
-<?xml version="1.0" encoding="UTF-8" ?>
-<response>
-  <status>201</status>
-  <message>Missing message</message>
-</response>
+OVH SMS est une application en ligne de commande qui envoie des SMS via l\'API http2sms d\'OVH. Elle lit le message depuis l\'entrée standard (stdin) et accepte divers paramètres.
 
-API Error Codes
-Code	Description
-100-101	Success
-201	Missing parameter
-202	Invalid parameter
-401	IP address not allowed
+### Installation
 
-# Building from Source
-# Prerequisites
+Compilez avec Cargo :
 
-    Rust and Cargo (install from rustup.rs)
-
-# Build steps
-
-# Clone the repository
-git clone https://github.com/philtems/ovh-sms.git
-cd ovh-sms
-
-# Build in release mode
-cargo build --release
-
-# The binary will be at target/release/ovh-sms
-
-Cross-compilation for other platforms
 bash
 
-# For Linux (x86_64)
-cargo build --release --target x86_64-unknown-linux-gnu
+cargo build \--release
 
-# For Windows
-cargo build --release --target x86_64-pc-windows-gnu
+### Utilisation
 
+bash
 
-Platforms
+ovh-sms \[OPTIONS\] \--account \<COMPTE\> \--login \<LOGIN\> \--password \<MOTDEPASSE\> \--to \<DESTINATAIRE\>
 
-    Linux
+Fournissez le message via stdin :
 
-    BSD (FreeBSD, OpenBSD, NetBSD)
+bash
 
-    macOS
+echo \"Votre message ici\" \| ovh-sms \--account sms-xx11111-1 \--login utilisateur \--password motdepasse \--to +33612345678
 
-    Windows
+### Paramètres obligatoires
+
+-   *\--account, -a* : Identifiant du compte SMS. Variable d\'environnement *OVH_SMS_ACCOUNT*.
+-   *\--login, -l* : Login utilisateur. Variable d\'environnement *OVH_SMS_LOGIN*.
+-   *\--password, -p* : Mot de passe. Variable d\'environnement *OVH_SMS_PASSWORD*.
+-   *\--to, -t* : Destinataire(s) au format international (*0033612345678* ou *+33612345678*). Multiples séparés par des virgules.
+
+### Paramètres optionnels
+
+-   *\--from, -f* : Nom de l\'expéditeur (déclaré sur votre compte OVH).
+-   *\--format* : Format de réponse : *text* (défaut), *json*, *xml*.
+-   *\--deferred* : Envoi différé au format *hhmmjjMMAAAA* (ex: *125025112019*).
+-   *\--class* : Classe du SMS (0--3).
+-   *\--sms-coding* : Forcer l\'encodage : *1*=7bits, *2*=Unicode. Auto-détecté sinon.
+-   *\--no-stop* : Ne pas ajouter de message STOP (SMS non commercial).
+-   *\--tag* : Tag personnalisé (max 20 caractères alphanumériques, tiret bas ou haut).
+-   *\--sender-for-response* : Utilise un expéditeur court avec réponse (ignore *\--from*).
+
+### Exemples
+
+**SMS commercial :**
+
+bash
+
+echo \"Offre spéciale ! STOP pour vous désabonner.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login monlogin \--password monpass \\
+
+\--from \"MaSociete\" \--to +33612345678
+
+**SMS non commercial :**
+
+bash
+
+echo \"Rendez-vous confirmé.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login monlogin \--password monpass \\
+
+\--from \"Docteur\" \--to +33612345678 \--no-stop
+
+**Plusieurs destinataires en JSON :**
+
+bash
+
+echo \"Réunion à 15h\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login monlogin \--password monpass \\
+
+\--from \"Bureau\" \--to +33612345678,+33698765432 \--format json
+
+### Limites de longueur
+
+-   7bits : 160 caractères/SMS (149 avec STOP)
+-   Unicode : 70 caractères/SMS (59 avec STOP)
+-   SMS multiples : 153 (7bits) ou 70 (Unicode) par partie
+
+### Codes de sortie
+
+-   *0* : Succès
+-   *1* : Erreur
+
+## 
+
+## Deutsch
+
+### Einführung
+
+OVH SMS ist eine CLI-Anwendung zum Senden von SMS über die OVH http2sms-API. Die Nachricht wird von der Standardeingabe gelesen.
+
+### Installation
+
+Kompilieren mit Cargo:
+
+bash
+
+cargo build \--release
+
+### Verwendung
+
+bash
+
+ovh-sms \[OPTIONEN\] \--account \<KONTO\> \--login \<BENUTZER\> \--password \<PASSWORT\> \--to \<EMPFÄNGER\>
+
+Nachricht über stdin:
+
+bash
+
+echo \"Ihre Nachricht\" \| ovh-sms \--account sms-xx11111-1 \--login benutzer \--password pass \--to +49123456789
+
+### Erforderliche Parameter
+
+-   *\--account, -a* : SMS-Konto-ID. Auch als *OVH_SMS_ACCOUNT*.
+-   *\--login, -l* : Benutzername. Auch als *OVH_SMS_LOGIN*.
+-   *\--password, -p* : Passwort. Auch als *OVH_SMS_PASSWORD*.
+-   *\--to, -t* : Empfänger im internationalen Format (z.B. *0049123456789* oder *+49123456789*). Mehrere durch Kommas getrennt.
+
+### Optionale Parameter
+
+-   *\--from, -f* : Absendername (auf OVH-Konto hinterlegt).
+-   *\--format* : Antwortformat: *text* (Standard), *json*, *xml*.
+-   *\--deferred* : Verzögerter Versand im Format *hhmmjjMMAAAA*.
+-   *\--class* : SMS-Klasse (0--3).
+-   *\--sms-coding* : Erzwingt Kodierung: *1*=7bit, *2*=Unicode. Auto-Erkennung sonst.
+-   *\--no-stop* : Keine STOP-Nachricht anhängen (nicht-kommerzielle SMS).
+-   *\--tag* : Benutzerdefiniertes Tag (max. 20 Zeichen, alphanumerisch, Unterstrich, Bindestrich).
+-   *\--sender-for-response* : Kurzcode mit Antwortfunktion (ignoriert *\--from*).
+
+### Beispiele
+
+**Kommerzielle SMS:**
+
+bash
+
+echo \"Sonderangebot! Antworten Sie mit STOP.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login meinlogin \--password meinpass \\
+
+\--from \"MeineFirma\" \--to +49123456789
+
+**Nicht-kommerzielle SMS:**
+
+bash
+
+echo \"Ihr Termin ist bestätigt.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login meinlogin \--password meinpass \\
+
+\--from \"Arzt\" \--to +49123456789 \--no-stop
+
+### Längengrenzen
+
+-   7bit: 160 Zeichen/SMS (149 mit STOP)
+-   Unicode: 70 Zeichen/SMS (59 mit STOP)
+
+### Exit-Codes
+
+-   *0* : Erfolg
+-   *1* : Fehler
+
+## 
+
+## 
+
+## Español
+
+### Introducción
+
+OVH SMS es una aplicación de línea de comandos que envía SMS mediante la API http2sms de OVH. Lee el mensaje desde la entrada estándar.
+
+### Instalación
+
+Compile con Cargo:
+
+bash
+
+cargo build \--release
+
+### Uso
+
+bash
+
+ovh-sms \[OPCIONES\] \--account \<CUENTA\> \--login \<LOGIN\> \--password \<CONTRASEÑA\> \--to \<DESTINATARIO\>
+
+Mensaje por stdin:
+
+bash
+
+echo \"Su mensaje aquí\" \| ovh-sms \--account sms-xx11111-1 \--login usuario \--password clave \--to +34612345678
+
+### Parámetros obligatorios
+
+-   *\--account, -a* : Identificador de cuenta SMS. También *OVH_SMS_ACCOUNT*.
+-   *\--login, -l* : Usuario. También *OVH_SMS_LOGIN*.
+-   *\--password, -p* : Contraseña. También *OVH_SMS_PASSWORD*.
+-   *\--to, -t* : Destinatario(s) en formato internacional (*0034612345678* o *+34612345678*). Múltiples separados por comas.
+
+### Parámetros opcionales
+
+-   *\--from, -f* : Nombre del remitente (declarado en su cuenta OVH).
+-   *\--format* : Formato de respuesta: *text* (defecto), *json*, *xml*.
+-   *\--deferred* : Envío diferido en formato *hhmmjjMMAAAA*.
+-   *\--class* : Clase SMS (0--3).
+-   *\--sms-coding* : Forzar codificación: *1*=7bit, *2*=Unicode. Auto-detectado si se omite.
+-   *\--no-stop* : No añadir mensaje STOP (SMS no comercial).
+-   *\--tag* : Etiqueta personalizada (máx. 20 caracteres alfanuméricos, guión bajo o medio).
+-   *\--sender-for-response* : Usar remitente corto con respuesta (ignora *\--from*).
+
+### Ejemplos
+
+**SMS comercial:**
+
+bash
+
+echo \"Oferta especial. Responda STOP para darse de baja.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login miusuario \--password miclave \\
+
+\--from \"MiEmpresa\" \--to +34612345678
+
+**SMS no comercial:**
+
+bash
+
+echo \"Su cita está confirmada.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login miusuario \--password miclave \\
+
+\--from \"Doctor\" \--to +34612345678 \--no-stop
+
+### Límites de longitud
+
+-   7bit: 160 caracteres/SMS (149 con STOP)
+-   Unicode: 70 caracteres/SMS (59 con STOP)
+
+### Códigos de salida
+
+-   *0* : Éxito
+-   *1* : Error
+
+## 
+
+## Italiano
+
+### Introduzione
+
+OVH SMS è un\'applicazione a riga di comando che invia SMS tramite l\'API http2sms di OVH. Legge il messaggio dall\'input standard.
+
+### Installazione
+
+Compilare con Cargo:
+
+bash
+
+cargo build \--release
+
+### Utilizzo
+
+bash
+
+ovh-sms \[OPZIONI\] \--account \<ACCOUNT\> \--login \<LOGIN\> \--password \<PASSWORD\> \--to \<DESTINATARIO\>
+
+Messaggio tramite stdin:
+
+bash
+
+echo \"Il tuo messaggio qui\" \| ovh-sms \--account sms-xx11111-1 \--login utente \--password password \--to +393391234567
+
+### Parametri obbligatori
+
+-   *\--account, -a* : Identificativo account SMS. Anche *OVH_SMS_ACCOUNT*.
+-   *\--login, -l* : Login utente. Anche *OVH_SMS_LOGIN*.
+-   *\--password, -p* : Password. Anche *OVH_SMS_PASSWORD*.
+-   *\--to, -t* : Destinatario(i) in formato internazionale (*00393391234567* o *+393391234567*). Multipli separati da virgole.
+
+### Parametri opzionali
+
+-   *\--from, -f* : Nome del mittente (dichiarato sul tuo account OVH).
+-   *\--format* : Formato risposta: *text* (default), *json*, *xml*.
+-   *\--deferred* : Invio differito nel formato *hhmmggMMAAAA*.
+-   *\--class* : Classe SMS (0--3).
+-   *\--sms-coding* : Forza codifica: *1*=7bit, *2*=Unicode. Auto-rilevato altrimenti.
+-   *\--no-stop* : Non aggiungere messaggio STOP (SMS non commerciale).
+-   *\--tag* : Etichetta personalizzata (max 20 caratteri alfanumerici, trattino basso o medio).
+-   *\--sender-for-response* : Usa mittente corto con risposta (ignora *\--from*).
+
+### Esempi
+
+**SMS commerciale:**
+
+bash
+
+echo \"Offerta speciale! Rispondi STOP per disdire.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login miologin \--password miapassword \\
+
+\--from \"LaMiaAzienda\" \--to +393391234567
+
+**SMS non commerciale:**
+
+bash
+
+echo \"Il tuo appuntamento è confermato.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login miologin \--password miapassword \\
+
+\--from \"Dottore\" \--to +393391234567 \--no-stop
+
+### Limiti di lunghezza
+
+-   7bit: 160 caratteri/SMS (149 con STOP)
+-   Unicode: 70 caratteri/SMS (59 con STOP)
+
+### Codici di uscita
+
+-   *0* : Successo
+-   *1* : Errore
+
+## 
+
+## Magyar
+
+### Bevezetés
+
+Az OVH SMS egy parancssori alkalmazás SMS-ek küldésére az OVH http2sms API-ján keresztül. Az üzenetet a szabványos bemenetről (stdin) olvassa.
+
+### Telepítés
+
+Fordítsa le Cargoval:
+
+bash
+
+cargo build \--release
+
+### Használat
+
+bash
+
+ovh-sms \[OPCIÓK\] \--account \<FIÓK\> \--login \<BEJELENTKEZÉS\> \--password \<JELSZÓ\> \--to \<CÍMZETT\>
+
+Üzenet a stdin-en keresztül:
+
+bash
+
+echo \"Az üzenet szövege\" \| ovh-sms \--account sms-xx11111-1 \--login felhasznalo \--password jelszo \--to +36301234567
+
+### Kötelező paraméterek
+
+-   *\--account, -a* : SMS fiók azonosítója. Környezeti változó: *OVH_SMS_ACCOUNT*.
+-   *\--login, -l* : Felhasználói login. Környezeti változó: *OVH_SMS_LOGIN*.
+-   *\--password, -p* : Jelszó. Környezeti változó: *OVH_SMS_PASSWORD*.
+-   *\--to, -t* : Címzett(ek) nemzetközi formátumban (*0036301234567* vagy *+36301234567*). Több címzett vesszővel elválasztva.
+
+### Opcionális paraméterek
+
+-   *\--from, -f* : Feladó neve (előre deklarálva az OVH fiókban).
+-   *\--format* : Válasz formátuma: *text* (alapértelmezett), *json*, *xml*.
+-   *\--deferred* : Halasztott küldés dátuma *óóppnnHHHHAA* formátumban.
+-   *\--class* : SMS osztálya (0--3).
+-   *\--sms-coding* : Kódolás kényszerítése: *1*=7bit, *2*=Unicode. Egyébként automatikus.
+-   *\--no-stop* : Ne fűzzön hozzá STOP üzenetet (nem kereskedelmi SMS).
+-   *\--tag* : Egyéni címke (max 20 karakter, alfanumerikus, aláhúzás, kötőjel).
+-   *\--sender-for-response* : Rövid feladó válaszlehetőséggel (figyelmen kívül hagyja a *\--from*-ot).
+
+### Példák
+
+**Kereskedelmi SMS:**
+
+bash
+
+echo \"Akciós ajánlat! Válasz STOP a leiratkozáshoz.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login azEnLoginom \--password azEnJelszavam \\
+
+\--from \"Cegem\" \--to +36301234567
+
+**Nem kereskedelmi SMS:**
+
+bash
+
+echo \"Időpontja megerősítve.\" \| \\
+
+ovh-sms \--account sms-xx11111-1 \--login azEnLoginom \--password azEnJelszavam \\
+
+\--from \"Doktor\" \--to +36301234567 \--no-stop
+
+### Hosszúsági korlátok
+
+-   7bit kódolás: 160 karakter/SMS (149 STOP-pal)
+-   Unicode: 70 karakter/SMS (59 STOP-pal)
+
+### Kilépési kódok
+
+-   *0* : Sikeres
+-   *1* : Hiba
